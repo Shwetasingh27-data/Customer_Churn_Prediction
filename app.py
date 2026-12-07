@@ -4,9 +4,6 @@ import pandas as pd
 import joblib
 import uuid
 
-from mysql_connection import create_connection
-
-
 # ==========================================
 # 1. PAGE CONFIGURATION
 # ==========================================
@@ -16,7 +13,6 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
-
 
 # ==========================================
 # 2. BLACK + PURPLE THEME
@@ -91,7 +87,7 @@ h1, h2, h3 {
     font-weight: 600 !important;
 }
 
-/* ALL INPUT FIELDS */
+/* INPUT FIELDS */
 
 .stApp input,
 .stApp textarea {
@@ -219,75 +215,6 @@ h1, h2, h3 {
     ) !important;
 }
 
-/* DARK PURPLE PREDICTION HISTORY HTML TABLE */
-
-.history-table-container {
-    width: 100%;
-    overflow-x: auto;
-    background: #17152B;
-    border: 1px solid #7652A5;
-    border-radius: 12px;
-    padding: 8px;
-    margin: 10px 0 18px 0;
-}
-
-.history-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #17152B !important;
-    color: #F3E8FF !important;
-    font-size: 14px;
-}
-
-.history-table thead tr {
-    background: #382451 !important;
-}
-
-.history-table th {
-    background: #382451 !important;
-    color: #FFFFFF !important;
-    font-weight: 700;
-    text-align: left;
-    padding: 13px 12px;
-    border-bottom: 1px solid #7652A5;
-    white-space: nowrap;
-}
-
-.history-table td {
-    background: #211832 !important;
-    color: #F3E8FF !important;
-    padding: 12px;
-    border-bottom: 1px solid #49345D;
-    white-space: nowrap;
-}
-
-.history-table tbody tr:nth-child(even) td {
-    background: #2B1D3D !important;
-}
-
-.history-table tbody tr:hover td {
-    background: #49306B !important;
-    color: #FFFFFF !important;
-}
-
-.history-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-/* DOWNLOAD BUTTON */
-
-.stDownloadButton > button {
-    background: linear-gradient(
-        90deg,
-        #49206F,
-        #164B83
-    ) !important;
-    color: #FFFFFF !important;
-    border: 1px solid #7652A5 !important;
-    border-radius: 10px !important;
-    font-weight: 700 !important;
-}
-
 /* ALERTS AND DIVIDERS */
 
 [data-testid="stAlert"] {
@@ -335,135 +262,16 @@ def load_dataset():
 
 
 model = load_model()
-threshold = float(joblib.load("best_threshold.pkl"))
+
+threshold = float(
+    joblib.load("best_threshold.pkl")
+)
+
 df = load_dataset()
 
 
 # ==========================================
-# 4. MYSQL SAVE FUNCTION
-# ==========================================
-
-def save_prediction(
-    customer_id,
-    probability,
-    prediction,
-    threshold_value
-):
-
-    connection = None
-    cursor = None
-
-    try:
-
-        connection = create_connection()
-
-        if connection is None or not connection.is_connected():
-            return False
-
-        cursor = connection.cursor()
-
-        query = """
-        INSERT INTO prediction_history
-        (
-            customer_id,
-            churn_probability,
-            prediction,
-            threshold_value
-        )
-        VALUES (%s, %s, %s, %s)
-        """
-
-        # Both values are stored as percentages
-        values = (
-            customer_id,
-            round(probability * 100, 2),
-            prediction,
-            round(threshold_value * 100, 2)
-        )
-
-        cursor.execute(query, values)
-        connection.commit()
-
-        return True
-
-    except Exception as error:
-
-        st.error(f"Database saving error: {error}")
-        return False
-
-    finally:
-
-        if cursor is not None:
-            cursor.close()
-
-        if connection is not None and connection.is_connected():
-            connection.close()
-
-
-# ==========================================
-# 5. MYSQL HISTORY FUNCTION
-# ==========================================
-
-def get_prediction_history():
-
-    connection = None
-    cursor = None
-
-    try:
-
-        connection = create_connection()
-
-        if connection is None or not connection.is_connected():
-            return pd.DataFrame()
-
-        cursor = connection.cursor()
-
-        query = """
-        SELECT
-            id,
-            COALESCE(NULLIF(TRIM(customer_id), ''), 'Not Provided') AS customer_id,
-            churn_probability,
-            prediction,
-            threshold_value,
-            prediction_date
-        FROM prediction_history
-        ORDER BY prediction_date DESC
-        """
-
-        cursor.execute(query)
-
-        records = cursor.fetchall()
-
-        columns = [
-            "ID",
-            "Customer ID",
-            "Churn Probability (%)",
-            "Prediction",
-            "Threshold (%)",
-            "Prediction Date"
-        ]
-
-        return pd.DataFrame(
-            records,
-            columns=columns
-        )
-
-    except Exception as error:
-
-        st.error(f"Database history error: {error}")
-        return pd.DataFrame()
-
-    finally:
-
-        if cursor is not None:
-            cursor.close()
-
-        if connection is not None and connection.is_connected():
-            connection.close()
-
-
-# ==========================================
-# 6. APPLICATION HEADER
+# 4. APPLICATION HEADER
 # ==========================================
 
 st.markdown(
@@ -486,7 +294,7 @@ st.divider()
 
 
 # ==========================================
-# 7. CUSTOMER INPUT FORM
+# 5. CUSTOMER INPUT FORM
 # ==========================================
 
 st.header("👤 Enter Customer Details")
@@ -520,7 +328,9 @@ with st.form("customer_form"):
 
         else:
 
-            median_value = float(input_df[col].median())
+            median_value = float(
+                input_df[col].median()
+            )
 
             customer_data[col] = st.number_input(
                 col,
@@ -534,7 +344,7 @@ with st.form("customer_form"):
 
 
 # ==========================================
-# 8. CUSTOMER CHURN PREDICTION
+# 6. CUSTOMER CHURN PREDICTION
 # ==========================================
 
 if submitted:
@@ -579,37 +389,16 @@ if submitted:
     )
 
     # ======================================
-    # 9. SAVE PREDICTION TO MYSQL
-    # ======================================
-
-    saved = save_prediction(
-        customer_id,
-        probability,
-        prediction_label,
-        threshold
-    )
-
-    if saved:
-
-        st.success(
-            f"Prediction saved to MySQL! Customer ID: {customer_id}"
-        )
-
-    else:
-
-        st.warning(
-            "Prediction generated, but MySQL saving failed."
-        )
-
-    # ======================================
-    # 10. DISPLAY PREDICTION RESULT
+    # 7. DISPLAY PREDICTION RESULT
     # ======================================
 
     st.divider()
 
     st.header("📈 Customer Prediction Result")
 
-    st.write(f"**Customer ID:** {customer_id}")
+    st.write(
+        f"**Customer ID:** {customer_id}"
+    )
 
     col1, col2 = st.columns(2)
 
@@ -659,61 +448,7 @@ if submitted:
 
 
 # ==========================================
-# 11. PERMANENT MYSQL PREDICTION HISTORY
-# ==========================================
-
-st.divider()
-
-st.header("📋 Permanent Prediction History")
-
-st.write(
-    "Prediction records are retrieved directly "
-    "from the MySQL database."
-)
-
-history_df = get_prediction_history()
-
-if not history_df.empty:
-
-    st.metric(
-        "Total Saved Predictions",
-        len(history_df)
-    )
-
-    history_html = history_df.to_html(
-        index=False,
-        escape=True,
-        border=0,
-        classes="history-table"
-    )
-
-    st.markdown(
-        f'<div class="history-table-container">{history_html}</div>',
-        unsafe_allow_html=True
-    )
-
-    csv_data = history_df.to_csv(
-        index=False
-    ).encode("utf-8")
-
-    st.download_button(
-        label="⬇️ Download Prediction History",
-        data=csv_data,
-        file_name="customer_prediction_history.csv",
-        mime="text/csv",
-        use_container_width=True
-    )
-
-else:
-
-    st.info(
-        "No prediction history found in MySQL. "
-        "Submit customer details to generate your first prediction."
-    )
-
-
-# ==========================================
-# 12. FOOTER
+# 8. FOOTER
 # ==========================================
 
 st.divider()
@@ -730,7 +465,7 @@ st.html("""
     </div>
 
     <p style="color:#FFFFFF; margin-top:12px;">
-        Machine Learning | Python | Streamlit | MySQL
+        Machine Learning | Python | Streamlit
     </p>
 
     <p style="font-size:12px;">
