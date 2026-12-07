@@ -156,4 +156,15 @@ Windows PowerShell:
 ### Step 4: Install Required Libraries
 
 ```bash
-pip
+pip install -r requirements.txt
+```
+
+---
+
+## 12. Live Project Links
+
+### 1. Customer Churn Prediction App
+[Open Customer Churn Prediction App](https://customerchurnprediction-o7z583ow7nbcsahqd2px5k.streamlit.app/)
+
+### 2. Customer Churn Analysis Dashboard
+[Open Customer Churn Analysis Dashboard](https://customerchurnprediction-m5tnd6zitzfyrpfdnqw5c7.streamlit.app/)
